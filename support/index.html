@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<!-- Отдельная страница: один блок из config.js (pages.support). Правила - README, «Отдельные страницы».
+     data-palette должен совпадать с theme.palette в config.js: до загрузки скрипта страница красится этим значением -->
+<html lang="ru" data-palette="bordeaux">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Поддержать — Vanilla Bun</title>
+  <meta name="description" content="Все способы поддержать Vanilla Bun и её творчество: донаты и перевод на карту.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f6eeea">
+
+  <!-- Превью при отправке ссылки (Telegram, VK, соцсети).
+       Адреса картинок ДОЛЖНЫ быть абсолютными. Если репозиторий или аккаунт
+       называются иначе — поправь адрес ниже. -->
+  <!-- Эту страницу в поиске не показываем: там достаточно главной -->
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="https://vanilla-bun.github.io/linkbio/support/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Vanilla Bun">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:title" content="Поддержать — Vanilla Bun">
+  <meta property="og:description" content="Все способы поддержать Vanilla Bun и её творчество.">
+  <meta property="og:url" content="https://vanilla-bun.github.io/linkbio/support/">
+  <meta property="og:image" content="https://vanilla-bun.github.io/linkbio/assets/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Vanilla Bun — музыкальный стример">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Поддержать — Vanilla Bun">
+  <meta name="twitter:description" content="Все способы поддержать Vanilla Bun и её творчество.">
+  <meta name="twitter:image" content="https://vanilla-bun.github.io/linkbio/assets/og.jpg">
+
+  <!-- Фото для короткой шапки грузится заранее (как на главной). Путь = ../ + profile.heroImage из config.js -->
+  <link rel="preload" as="image" href="../assets/hero.webp" fetchpriority="high">
+
+  <link rel="icon" href="../assets/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+
+  <!-- Тема ставится ДО отрисовки, чтобы не было вспышки светлой темы.
+       Цвета theme-color ниже = --bg из css/themes.css (светлая и тёмная тема). -->
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("lb-theme");          // "light" | "dark" | null
+        var dark = saved ? saved === "dark"
+                         : window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+        document.querySelector('meta[name="theme-color"]')
+                .setAttribute("content", dark ? "#1d0f13" : "#f6eeea");
+      } catch (e) {
+        document.documentElement.setAttribute("data-theme", "light");
+      }
+    })();
+  </script>
+
+  <link rel="stylesheet" href="../css/themes.css">
+  <link rel="stylesheet" href="../css/style.css">
+
+  <!-- defer: скрипты скачиваются сразу, параллельно со страницей, а выполняются после её разбора, строго по порядку -->
+  <script defer src="../config.js"></script>
+  <script defer src="../js/icons.js"></script>
+  <script defer src="../js/schedule.js"></script>
+  <script defer src="../js/app.js"></script>
+</head>
+<body data-page="support" data-root="../">
+  <div class="page" id="page">
+    <main class="content" id="content"></main>
+    <footer class="footer" id="footer"></footer>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <noscript>
+    <p style="padding:24px;text-align:center;font-family:sans-serif">
+      Для страницы нужен JavaScript. Смотреть стримы:
+      <a href="https://www.twitch.tv/vanilla__bun">Twitch</a> ·
+      <a href="https://youtube.com/@_vanilla_bun_">YouTube</a> ·
+      <a href="https://live.vkvideo.ru/vanillabun">VK Видео</a>
+    </p>
+  </noscript>
+
+</body>
+</html>

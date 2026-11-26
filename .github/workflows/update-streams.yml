@@ -1,0 +1,57 @@
+# Обновляет превью прошедших стримов (data/streams.json и обложки).
+# Запуск вручную: вкладка Actions -> «Обновить превью стримов» -> Run workflow.
+# Автозапуск по окончании стрима: Worker «В ЭФИРЕ» запускает этот workflow сам (README, «Индикатор В ЭФИРЕ»).
+# Событие stream-ended (repository_dispatch) оставлено на случай другого способа запуска.
+name: Обновить превью стримов
+
+on:
+  workflow_dispatch:
+  repository_dispatch:
+    types: [stream-ended]
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: update-streams
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Поставить sharp (уменьшение обложек)
+        run: npm install --no-save --no-audit --no-fund sharp
+
+      - name: Обновить данные и обложки
+        run: node tools/update-streams.js
+
+      - name: Закоммитить изменения
+        id: commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A data
+          if git diff --cached --quiet; then
+            echo "Изменений нет"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git commit -m "Обновить превью стримов"
+            git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Коммит от имени Action сам по себе может не запустить публикацию страницы, поэтому запускаем её явно.
+      - name: Опубликовать страницу
+        if: steps.commit.outputs.changed == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds"

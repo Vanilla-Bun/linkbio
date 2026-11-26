@@ -45,6 +45,10 @@
   --nav-top: 54%;            /* то же для стрелок ‹ › (можно двигать отдельно от ▶) */
   --play-size: 48px;         /* высота кнопки ▶ (ширина по пропорциям формы) */
   --nav-size: 48px;          /* высота стрелок ‹ › */
+  /* Короткая шапка отдельных страниц */
+  --hero-short-height: 200px;  /* высота шапки */
+  --hero-short-solid: 0%;     /* снизу вверх: до какой высоты шапка полностью цвета фона (там имя и подпись) */
+  --hero-short-fade: 50%;      /* на какой высоте затемнение заканчивается и фото видно целиком */
   --play-size-narrow: 40px;  /* высота ▶ на узких экранах (до 360px шириной): там кадр маленький */
   --slide-duration: .3s;     /* плавная смена главного кадра */
   --glass-bg: rgba(255, 255, 255, .18);        /* «стеклянные» кнопки: цвет заливки */
@@ -141,6 +145,26 @@ a { color: inherit; }
     linear-gradient(to top, var(--bg) 0%, color-mix(in srgb, var(--bg) 82%, transparent) 22%, transparent 58%);
 }
 
+/* Короткая шапка (отдельные страницы): полоска фото, затемнение сразу под глазами, имя и подпись.
+   Что двигать: высоту - --hero-short-height; где начинается и кончается затемнение - --hero-short-solid
+   и --hero-short-fade (в % высоты шапки, считая снизу); какая часть фото видна - pages.<имя>.hero.position в config.js. */
+.hero--short {
+  aspect-ratio: auto;
+  max-height: none;
+  height: var(--hero-short-height);
+}
+.hero--short::after {
+  background:
+    linear-gradient(to bottom, var(--hero-tint) 0%, transparent 28%),
+    /* та же «мягкая» кривая, что у главной шапки: средняя точка (82% цвета фона) стоит на 38% пути от сплошной части к концу */
+    linear-gradient(to top,
+      var(--bg) 0%,
+      var(--bg) var(--hero-short-solid),
+      color-mix(in srgb, var(--bg) 82%, transparent) calc(var(--hero-short-solid) + (var(--hero-short-fade) - var(--hero-short-solid)) * .38),
+      transparent var(--hero-short-fade));
+}
+.hero + .content--page { padding-top: 14px; }   /* шапка есть - переключателю место не нужно */
+
 .hero__text {
   position: absolute;
   left: 0; right: 0; bottom: 0;
@@ -171,16 +195,13 @@ html[data-theme="dark"] .hero__name { color: var(--text); }
 
 html[data-theme="dark"] .hero__tagline { color: var(--accent-strong); }
 
-/* Переключатель темы */
-.theme-toggle {
+/* Переключатель темы (справа сверху) и ссылка «← Все ссылки» (слева сверху): одинаковые стеклянные кнопки */
+.theme-toggle,
+.back-link {
   position: absolute;
   top: calc(14px + env(safe-area-inset-top, 0px));
-  right: 14px;
   z-index: 5;
-  width: 42px; height: 42px;
-  display: grid; place-items: center;
   border: 1px solid rgba(255, 255, 255, .35);
-  border-radius: 50%;
   color: #fff;
   background: rgba(40, 14, 20, .35);
   -webkit-backdrop-filter: blur(8px);
@@ -188,9 +209,38 @@ html[data-theme="dark"] .hero__tagline { color: var(--accent-strong); }
   cursor: pointer;
   transition: transform .2s ease, background-color .2s ease;
 }
+.theme-toggle {
+  right: 14px;
+  width: 42px; height: 42px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+}
+.back-link {
+  left: 14px;
+  height: 42px;
+  display: inline-flex; align-items: center;
+  padding: 0 16px 0 14px;
+  border-radius: 21px;
+  font-size: .85rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.back-link:hover { background: rgba(40, 14, 20, .55); }
 .theme-toggle:hover { background: rgba(40, 14, 20, .55); transform: rotate(12deg); }
 .theme-toggle:active { transform: scale(.92); }
 .theme-toggle .icon { width: 24px; height: 24px; }   /* место под значок; размер самого значка - в js/icons.js */
+/* На отдельной странице (без фото) переключатель лежит на фоне страницы, а не на фото */
+.theme-toggle--page,
+.back-link--page {
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border-color: var(--accent-soft);
+}
+html[data-theme="dark"] .theme-toggle--page,
+html[data-theme="dark"] .back-link--page { color: var(--text); }
+.theme-toggle--page:hover,
+.back-link--page:hover { background: var(--accent-soft); filter: brightness(.95); }
 .theme-toggle .icon--moon { display: none; }
 html[data-theme="light"] .theme-toggle .icon--sun { display: none; }
 html[data-theme="light"] .theme-toggle .icon--moon { display: grid; }
@@ -202,6 +252,8 @@ html[data-theme="light"] .theme-toggle .icon--moon { display: grid; }
   gap: 26px;
   padding: 6px 18px 28px;
 }
+
+.content--page { padding-top: 68px; }   /* место под переключатель темы */
 
 .bio {
   margin: 0;
@@ -240,6 +292,8 @@ html[data-theme="dark"] .group__title { color: var(--text); }
   color: var(--muted);
   white-space: pre-line;         /* "\n" в тексте из config.js превращается в перенос строки */
 }
+
+.group__text { margin-top: 14px; }   /* текст под кнопками (отдельные страницы) */
 
 .group__list {
   display: flex;
@@ -362,7 +416,7 @@ html[data-theme="dark"] .group__title { color: var(--text); }
 
 .btn--static { cursor: default; }
 
-.btn:focus-visible, .theme-toggle:focus-visible {
+.btn:focus-visible, .theme-toggle:focus-visible, .back-link:focus-visible {
   outline: 3px solid var(--accent-strong);
   outline-offset: 3px;
 }
@@ -610,7 +664,7 @@ html[data-theme="dark"] .group__title { color: var(--text); }
 .footer {
   padding: 4px 18px calc(26px + env(safe-area-inset-bottom, 0px));
   text-align: center;
-  font-size: .8rem;
+  font-size: .88rem;
   color: var(--muted);
 }
 

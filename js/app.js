@@ -33,6 +33,10 @@
   var FALLBACK_LABEL = "Следующий стрим";      // если в config.js не задан schedule.fallbackLabel
   var NO_DATE_TEXT = "Скоро объявим дату";     // если ближайшего стрима нет
   var LIVE_LABEL = "В ЭФИРЕ";                  // если в config.js не задан live.label
+  var LIVE_POLL_MS = 10 * 60 * 1000;           // как часто спрашивать «идёт ли стрим» (кроме загрузки страницы и возврата на вкладку)
+  var LIVE_FETCH_TIMEOUT_MS = 8000;            // сколько ждать ответа Worker
+  var BACK_TEXT = "Все ссылки";                // ссылка «← Все ссылки» на отдельных страницах (pages.<имя>.back.text)
+  var SUBPAGE_TAGLINE = "Страница поддержки";  // подпись под именем в короткой шапке (pages.<имя>.hero.tagline)
 
   /* ---------- маленькие помощники ---------- */
   function el(tag, className, text) {
@@ -184,14 +188,14 @@
       var g = groups[i];
       var head = g.querySelector(".group__head");
       var title = g.querySelector(".group__title");
-      var note = g.querySelector(".group__note");
+      var note = g.querySelector(".group__head .group__note");
       var list = g.querySelector(".group__list, .streams__view");
-      if (!head || !title || !list) continue;
+      if (!head || !list || (!title && !note)) continue;
       head.style.marginBottom = "";
       if (note) note.style.marginTop = "";
-      if (!title.clientWidth || g.hidden) continue;
+      if (!(title || note).clientWidth || g.hidden) continue;
 
-      var titleBottom = baselineY(title) + inkDescent(title);
+      var titleBottom = title ? baselineY(title) + inkDescent(title) : 0;
       var listTop = list.getBoundingClientRect().top;
       var headBottom = titleBottom;                       // низ букв последней строки шапки
 
@@ -203,7 +207,7 @@
         var firstBase = probe.getBoundingClientRect().bottom;
         note.removeChild(probe);
         headBottom = baselineY(note) + inkDescent(note);
-        note.style.marginTop = round1(tn - ((firstBase - capHeight(note)) - titleBottom)) + "px";
+        if (title) note.style.marginTop = round1(tn - ((firstBase - capHeight(note)) - titleBottom)) + "px";
       }
       head.style.marginBottom = round1(hl - (listTop - headBottom)) + "px";
     }
@@ -262,21 +266,8 @@
     if (!saved && (mode === "light" || mode === "dark")) applyTheme(mode);
   })();
 
-  /* ---------- шапка ---------- */
-  function buildHero() {
-    var p = cfg.profile || {};
-    var hero = document.getElementById("hero");
-
-    if (p.heroImage) {
-      var img = el("img", "hero__img");
-      img.src = p.heroImage;
-      img.alt = p.heroAlt || p.name || "";
-      img.decoding = "async";
-      img.fetchPriority = "high";
-      hero.style.setProperty("--hero-pos", p.heroPosition || "50% 22%");
-      hero.appendChild(img);
-    }
-
+  /* ---------- переключатель темы (в шапке и на отдельных страницах) ---------- */
+  function buildThemeToggle() {
     var btn = el("button", "theme-toggle");
     btn.type = "button";
     btn.setAttribute("aria-label", "Переключить светлую и тёмную тему");
@@ -287,11 +278,33 @@
       applyTheme(next);
       try { localStorage.setItem("lb-theme", next); } catch (e) {}
     });
-    hero.appendChild(btn);
+    return btn;
+  }
+
+  /* ---------- шапка ---------- */
+  // opts (для отдельных страниц): root - префикс к путям ("../"), tagline, position
+  function buildHero(opts) {
+    opts = opts || {};
+    var p = cfg.profile || {};
+    var hero = document.getElementById("hero");
+
+    if (p.heroImage) {
+      var img = el("img", "hero__img");
+      img.src = (opts.root || "") + p.heroImage;
+      img.alt = p.heroAlt || p.name || "";
+      img.decoding = "async";
+      img.fetchPriority = "high";
+      hero.style.setProperty("--hero-pos", opts.position || p.heroPosition || "50% 22%");
+      hero.appendChild(img);
+    }
+
+    if (opts.back) hero.appendChild(opts.back);
+    hero.appendChild(buildThemeToggle());
 
     var text = el("div", "hero__text");
     text.appendChild(el("h1", "hero__name", p.name || ""));
-    if (p.tagline) text.appendChild(el("p", "hero__tagline", p.tagline));
+    var tagline = opts.tagline === undefined ? p.tagline : opts.tagline;
+    if (tagline) text.appendChild(el("p", "hero__tagline", tagline));
     hero.appendChild(text);
   }
 
@@ -415,25 +428,30 @@
   }
 
   /* ---------- группа ссылок ---------- */
-  function buildLinks(block) {
+  // opts (для отдельных страниц): title / note - false скрыть, строка заменить; text - абзац под кнопками;
+  // titleTag - "h1" вместо "h2"
+  function buildLinks(block, opts) {
+    opts = opts || {};
     var group = el("section", "group");
     if (block.id) group.id = block.id;
     if (block.liveHighlight) group.setAttribute("data-live-group", "");
 
     // Шапка группы: строка заголовка (название + бейдж «в эфире») и, если есть, подпись note
     var head = el("header", "group__head");
-    var bar = el("div", "group__titlebar");
-    if (block.title) bar.appendChild(el("h2", "group__title", block.title));
-    bar.appendChild(el("span", "badge-live", (cfg.live && cfg.live.label) || LIVE_LABEL));
-    head.appendChild(bar);
+    var title = textOf(opts.title === undefined ? block.title : opts.title);
+    var note = opts.note === undefined ? block.note : opts.note;
+    if (title || block.liveHighlight) {
+      var bar = el("div", "group__titlebar");
+      if (title) bar.appendChild(el(opts.titleTag || "h2", "group__title", title));
+      bar.appendChild(el("span", "badge-live", (cfg.live && cfg.live.label) || LIVE_LABEL));
+      head.appendChild(bar);
+    }
 
     // note: строка ИЛИ массив строк. Каждая строка массива выводится с новой строки.
     // Внутри одной строки "\n" тоже переносит (white-space: pre-line в CSS).
-    if (block.note) {
-      var noteText = Array.isArray(block.note) ? block.note.join("\n") : block.note;
-      head.appendChild(el("p", "group__note", noteText));
-    }
-    group.appendChild(head);
+    var noteText = textOf(note);
+    if (noteText) head.appendChild(el("p", "group__note", noteText));
+    if (head.children.length) group.appendChild(head);
 
     var list = el("ul", "group__list");
 
@@ -466,7 +484,40 @@
     }
 
     group.appendChild(list);
+
+    var tail = textOf(opts.text);
+    if (tail) group.appendChild(el("p", "group__note group__text", tail));
     return group;
+  }
+
+  // Значение поля страницы с учётом типа стрима. Поле может быть:
+  //   не задано (undefined) - берётся из блока; false - скрыть; строка / массив строк - свой текст;
+  //   { default: ..., byType: { music: ..., movies: false } } - по типу ближайшего стрима,
+  //   для типа без записи в byType берётся default (а если и его нет - значение из блока).
+  function pick(v, type) {
+    if (v && !Array.isArray(v) && typeof v === "object") {
+      if (type && v.byType && Object.prototype.hasOwnProperty.call(v.byType, type)) return v.byType[type];
+      return v["default"];
+    }
+    return v;
+  }
+
+  // Тип ближайшего стрима из расписания (music, movies...) или null. Для проверки: ?type=movies в адресе.
+  function currentStreamType() {
+    var q = new URLSearchParams(location.search).get("type");
+    if (q) return q;
+    try {
+      var n = window.LBSchedule.nextStream(new Date(), cfg.schedule);
+      return n ? n.type : null;
+    } catch (e) { return null; }
+  }
+
+  // Текст из config.js: строка, массив строк или { default, byType }. Возвращает строку или "".
+  // byType - заготовка под подпись по типу стрима: пока всегда берётся default.
+  function textOf(v) {
+    if (v && !Array.isArray(v) && typeof v === "object") v = v["default"];
+    if (Array.isArray(v)) return v.join("\n");
+    return v ? String(v) : "";
   }
 
   /* ---------- прошедшие стримы: главный кадр + ряд миниатюр ----------
@@ -658,27 +709,95 @@
 
   function initLive() {
     if (query.get("live") === "1") { setLive(true); return; }   // ?live=1 — посмотреть подсветку
-    if (cfg.live && cfg.live.enabled) {
-      // Место для будущей автоматики: здесь будет проверка статуса стрима.
-      setLive(false);
+    if (!(cfg.live && cfg.live.enabled)) return;
+    setLive(false);
+    if (!cfg.live.endpoint || !document.querySelector("[data-live-group]")) return;
+
+    // Страница знает только адрес endpoint: GET endpoint -> { live: true|false }.
+    // Спрашиваем при загрузке, при возврате на вкладку и раз в LIVE_POLL_MS, пока вкладка видна.
+    // Ошибка или нет ответа - состояние не меняется.
+    var busy = false;
+    function poll() {
+      if (busy || document.hidden) return;
+      busy = true;
+      var url;
+      try { url = new URL(cfg.live.endpoint, location.href); } catch (e) { busy = false; return; }
+      var ctrl = typeof AbortController === "function" ? new AbortController() : null;
+      var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, LIVE_FETCH_TIMEOUT_MS);
+      fetch(url.href, ctrl ? { signal: ctrl.signal } : {})
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) { if (d && typeof d.live === "boolean") setLive(d.live); })
+        .catch(function () {})
+        .then(function () { clearTimeout(timer); busy = false; });
     }
+    poll();
+    setInterval(poll, LIVE_POLL_MS);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) poll(); });
   }
 
   /* ---------- сборка ---------- */
-  function build() {
-    buildHero();
-
+  // Отдельная страница (<body data-page="support">): один блок из config.js, без шапки и био
+  function buildSinglePage(key) {
+    var page = (cfg.pages || {})[key] || {};
+    var type = currentStreamType();
+    var root = document.body.getAttribute("data-root") || "";   // путь к корню сайта ("../")
+    var pageEl = document.getElementById("page");
     var content = document.getElementById("content");
-    buildBio(content);
+    content.classList.add("content--page");
 
-    (cfg.blocks || []).forEach(function (block) {
-      if (block.enabled === false) return;              // блок выключен в config.js
-      if (block.type === "links") {
-        content.appendChild(reveal(buildLinks(block)));
-      } else if (block.type === "streams") {
-        content.appendChild(buildStreams(block));
-      }
-    });
+    // «← Все ссылки»: слева сверху (на фото или, без шапки, на фоне страницы)
+    var back = null;
+    if (page.back !== false) {
+      var b = page.back || {};
+      back = el("a", "back-link", "← " + (b.text || BACK_TEXT));
+      back.href = b.url || root || "./";
+    }
+
+    // Короткая шапка с фото; hero: false - без неё
+    var withHero = page.hero !== false;
+    if (withHero) {
+      var h = page.hero || {};
+      var hero = el("header", "hero hero--short");
+      hero.id = "hero";
+      pageEl.insertBefore(hero, content);
+      buildHero({ root: root, back: back, position: h.position,
+                  tagline: h.tagline === undefined ? SUBPAGE_TAGLINE : h.tagline });
+    } else {
+      pageEl.appendChild(buildThemeToggle()).classList.add("theme-toggle--page");
+      if (back) { back.classList.add("back-link--page"); pageEl.appendChild(back); }
+    }
+
+    var block = null;
+    (cfg.blocks || []).forEach(function (b) { if (b.id === page.block) block = b; });
+    if (!block || block.type !== "links" || block.enabled === false) {
+      console.warn("[linkbio] страница «" + key + "»: блок links с id «" + page.block + "» не найден");
+      return;
+    }
+    content.appendChild(reveal(buildLinks(block, {
+      title: pick(page.title, type), note: pick(page.note, type), text: pick(page.text, type),
+      titleTag: withHero ? "h2" : "h1"
+    })));
+  }
+
+  function build() {
+    var pageKey = document.body.getAttribute("data-page");
+    var content = document.getElementById("content");
+
+    if (pageKey) {
+      buildSinglePage(pageKey);
+    } else {
+      buildHero();
+      buildBio(content);
+
+      (cfg.blocks || []).forEach(function (block) {
+        if (block.enabled === false) return;              // блок выключен в config.js
+        if (block.type === "links") {
+          content.appendChild(reveal(buildLinks(block)));
+        } else if (block.type === "streams") {
+          content.appendChild(buildStreams(block));
+        }
+      });
+    }
 
     var footer = document.getElementById("footer");
     if (cfg.footer) footer.textContent = cfg.footer;

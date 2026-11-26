@@ -15,6 +15,8 @@ var lib = require("./streams-lib.js");
 var ROOT = path.resolve(__dirname, "..");
 var THUMB_DIR = "data/streams";
 var THUMB_W = 640, THUMB_H = 360;
+var STREAM_TZ = "Europe/Moscow";   // записи одного дня по этому часовому поясу считаются одним стримом
+var THUMB_RETRY_DAYS = 3;          // сколько суток после стрима пробуем докачать обложку лучшего качества
 
 // Подключает sharp; если не установлен, ставит его в папку проекта (без правки package.json).
 function loadSharp() {
@@ -59,22 +61,41 @@ async function pickStreams(channelId, count) {
     var live = await getFeed(lib.liveFeedUrl(channelId));
     if (live.length) {
       console.log("Источник: плейлист трансляций канала");
-      return lib.pickLatest(live, count);
+      return lib.pickLatest(live, count, STREAM_TZ);
     }
     console.warn("Плейлист трансляций пуст, беру общий RSS без Shorts");
   } catch (e) {
     console.warn("Плейлист трансляций недоступен (" + e.message + "), беру общий RSS без Shorts");
   }
   var all = await getFeed(lib.channelFeedUrl(channelId));
-  return lib.pickNonShorts(all, count, isShort);
+  return lib.pickNonShorts(all, count, isShort, STREAM_TZ);
 }
 
-async function download(urls) {
-  for (var i = 0; i < urls.length; i++) {
-    var res = await fetch(urls[i]);
-    if (res.ok) return Buffer.from(await res.arrayBuffer());
+// Варианты обложки от лучшего к худшему: [имя качества, адрес]
+function thumbUrls(id) {
+  return [
+    ["maxres", "https://i.ytimg.com/vi/" + id + "/maxresdefault.jpg"],
+    ["hq720", "https://i.ytimg.com/vi/" + id + "/hq720.jpg"],
+    ["sd", "https://i.ytimg.com/vi/" + id + "/sddefault.jpg"]
+  ];
+}
+
+// Скачивает первую доступную обложку: { buf, src } или null, если ни одна не доступна.
+async function download(variants) {
+  for (var i = 0; i < variants.length; i++) {
+    var res = await fetch(variants[i][1]);
+    if (res.ok) return { buf: Buffer.from(await res.arrayBuffer()), src: variants[i][0] };
   }
-  throw new Error("Не удалось скачать обложку: " + urls[0]);
+  return null;
+}
+
+function readPrevSources(dataFile) {
+  try {
+    var prev = JSON.parse(fs.readFileSync(dataFile, "utf8"));
+    var map = {};
+    (prev.streams || []).forEach(function (s) { if (s.id && s.thumbSrc) map[s.id] = s.thumbSrc; });
+    return map;
+  } catch (e) { return {}; }
 }
 
 async function main() {
@@ -92,21 +113,27 @@ async function main() {
   }
 
   fs.mkdirSync(path.join(ROOT, THUMB_DIR), { recursive: true });
-  var thumbs = {};
+  var thumbs = {}, sources = readPrevSources(dataFile);
   for (var i = 0; i < picked.length; i++) {
     var id = picked[i].id;
-    var ext = ".webp";
-    var rel = THUMB_DIR + "/" + id + ext;
+    var rel = THUMB_DIR + "/" + id + ".webp";
     var file = path.join(ROOT, rel);
-    if (!fs.existsSync(file)) {
-      var raw = await download([
-        "https://i.ytimg.com/vi/" + id + "/maxresdefault.jpg",
-        "https://i.ytimg.com/vi/" + id + "/hq720.jpg",
-        "https://i.ytimg.com/vi/" + id + "/sddefault.jpg"
-      ]);
-      var out = await sharp(raw).resize(THUMB_W, THUMB_H, { fit: "cover" }).webp({ quality: 82 }).toBuffer();
-      fs.writeFileSync(file, out);
-      console.log("Скачана обложка " + rel);
+    // Качаем только нужное: нет файла - скачать; файл уже хорошего качества или стрим старый - не трогать;
+    // файл есть, но качеством ниже, а стрим свежий - ещё раз пробуем лучшую обложку.
+    var plan = lib.thumbPlan({
+      exists: fs.existsSync(file), prevSrc: sources[id], published: picked[i].published,
+      now: Date.now(), retryDays: THUMB_RETRY_DAYS
+    });
+    if (plan !== "skip") {
+      var got = await download(plan === "upgrade" ? thumbUrls(id).slice(0, 1) : thumbUrls(id));
+      if (got) {
+        var out = await sharp(got.buf).resize(THUMB_W, THUMB_H, { fit: "cover" }).webp({ quality: 82 }).toBuffer();
+        fs.writeFileSync(file, out);
+        sources[id] = got.src;
+        console.log((plan === "upgrade" ? "Обложка улучшена " : "Скачана обложка ") + rel + " (" + got.src + ")");
+      } else if (plan === "download") {
+        throw new Error("Не удалось скачать обложку: " + thumbUrls(id)[0][1]);
+      }
     }
     thumbs[id] = rel;
   }
@@ -117,7 +144,7 @@ async function main() {
     if (!keep && /\.(webp|jpg)$/.test(name)) fs.unlinkSync(path.join(ROOT, THUMB_DIR, name));
   });
 
-  var json = JSON.stringify(lib.buildJson(picked, thumbs), null, 2) + "\n";
+  var json = JSON.stringify(lib.buildJson(picked, thumbs, sources), null, 2) + "\n";
   fs.mkdirSync(path.dirname(dataFile), { recursive: true });
   fs.writeFileSync(dataFile, json);
   console.log("Готово: " + picked.length + " стрим(ов)");
