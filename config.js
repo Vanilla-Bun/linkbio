@@ -82,7 +82,7 @@ window.SITE_CONFIG = {
      enabled: true + endpoint - подсветка включается сама, когда Twitch сообщает о стриме.
      Для проверки внешнего вида открой страницу с ?live=1 в конце адреса.    */
   live: {
-    enabled: false,
+    enabled: true,
     label: "В ЭФИРЕ",      // надпись на бейдже
     // Адрес Worker (README, «Индикатор В ЭФИРЕ (Twitch)»): https://<имя>.<аккаунт>.workers.dev/live
     // Пока адреса нет, подсветка выключена (кроме проверки через ?live=1).
