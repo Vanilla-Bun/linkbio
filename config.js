@@ -83,10 +83,8 @@ window.SITE_CONFIG = {
      Для проверки внешнего вида открой страницу с ?live=1 в конце адреса.    */
   live: {
     enabled: true,
-    label: "В ЭФИРЕ",      // надпись на бейдже
-    // Адрес Worker (README, «Индикатор В ЭФИРЕ (Twitch)»): https://<имя>.<аккаунт>.workers.dev/live
-    // Пока адреса нет, подсветка выключена (кроме проверки через ?live=1).
-    endpoint: ""
+    label: "В ЭФИРЕ",
+    endpoint: "https://link-live.icamanbella.workers.dev/live"
   },
 
   /* ---------- Блоки страницы (сверху вниз) ----------
