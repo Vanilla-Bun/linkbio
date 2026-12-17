@@ -1,4 +1,16 @@
 /* =====================================================================
+   ШРИФТЫ - лежат в assets/fonts/ (woff2, кириллица + латиница), с чужих серверов ничего не грузится.
+   Forum - заголовки и имя (одно начертание), Manrope - весь остальной текст (400/500/600/700).
+   font-display: swap - пока файл не загрузился, показывается запасной шрифт, затем он заменяется.
+   Файлы шрифтов, которые нужны сразу (Forum 400, Manrope 400 и 600), заранее запрашиваются в <head> (<link rel="preload">).
+   ===================================================================== */
+@font-face { font-family: "Forum";   font-style: normal; font-weight: 400; font-display: swap; src: url("../assets/fonts/forum-400.woff2") format("woff2"); }
+@font-face { font-family: "Manrope"; font-style: normal; font-weight: 400; font-display: swap; src: url("../assets/fonts/manrope-400.woff2") format("woff2"); }
+@font-face { font-family: "Manrope"; font-style: normal; font-weight: 500; font-display: swap; src: url("../assets/fonts/manrope-500.woff2") format("woff2"); }
+@font-face { font-family: "Manrope"; font-style: normal; font-weight: 600; font-display: swap; src: url("../assets/fonts/manrope-600.woff2") format("woff2"); }
+@font-face { font-family: "Manrope"; font-style: normal; font-weight: 700; font-display: swap; src: url("../assets/fonts/manrope-700.woff2") format("woff2"); }
+
+/* =====================================================================
    Стили страницы. Цвета берутся ТОЛЬКО из переменных (см. themes.css).
 
    Слои (z-index), от нижнего к верхнему:
@@ -14,19 +26,19 @@
    ===================================================================== */
 :root {
   /* Анимации */
-  --blink-duration: 2.4s;    /* точка в бейдже «В ЭФИРЕ»: один полный цикл мигания */
-  --hover-duration: .44s;    /* кнопка при наведении: подъём и тень (и возврат обратно) */
-  --shine-duration: 1.4s;    /* блик, пробегающий по кнопке при наведении */
-  --icon-duration:  .5s;     /* значок на кнопке при наведении */
-  --press-duration: .15s;    /* нажатие на кнопку (специально быстрее) */
+  --blink-duration: 3.8s;    /* точка в бейдже «В ЭФИРЕ»: один полный цикл мигания */
+  --hover-duration: .9s;     /* кнопка при наведении: подъём и тень (и возврат обратно) */
+  --shine-duration: .9s;     /* тёплый блик на кнопке: как плавно загорается при наведении */
+  --icon-duration:  .9s;     /* значок на кнопке при наведении */
+  --press-duration: .4s;     /* нажатие на кнопку */
   --pop-duration:   .4s;     /* галочка после копирования номера карты */
-  --ease: cubic-bezier(.2, .8, .2, 1);   /* «характер» движения: быстрый старт, мягкая остановка */
-  --lift: -2px;              /* на сколько кнопка приподнимается при наведении */
-  --icon-hover-scale: 1.12;  /* во сколько раз значок увеличивается при наведении (1 = не увеличивать) */
+  --ease: cubic-bezier(.3, .05, .2, 1);  /* «характер» движения: плавный, тягучий */
+  --lift: -1px;              /* на сколько кнопка приподнимается при наведении */
+  --icon-hover-scale: 1.06;  /* во сколько раз значок увеличивается при наведении (1 = не увеличивать) */
 
   /* Размеры кнопки (у ВСЕХ кнопок одинаковые) */
   --btn-height: 56px;        /* высота кнопки */
-  --btn-radius: 18px;        /* скругление */
+  --btn-radius: 14px;        /* скругление */
   --btn-pad-x: 18px;         /* боковые поля внутри кнопки */
   --btn-gap: 12px;           /* расстояние между значком и текстом */
 
@@ -45,12 +57,15 @@
   --nav-top: 54%;            /* то же для стрелок ‹ › (можно двигать отдельно от ▶) */
   --play-size: 48px;         /* высота кнопки ▶ (ширина по пропорциям формы) */
   --nav-size: 48px;          /* высота стрелок ‹ › */
+  /* Фото в шапке: какая часть кадра видна, «X% Y%» (меньше Y - выше, больше Y - ниже) */
+  --hero-pos: 0% 52%;          /* шапка главной страницы */
+  --hero-short-pos: 0% 31%;    /* короткая шапка отдельных страниц (у одной страницы свою можно задать в её HTML: style="--hero-short-pos: 0% 20%") */
   /* Короткая шапка отдельных страниц */
   --hero-short-height: 200px;  /* высота шапки */
   --hero-short-solid: 0%;     /* снизу вверх: до какой высоты шапка полностью цвета фона (там имя и подпись) */
   --hero-short-fade: 50%;      /* на какой высоте затемнение заканчивается и фото видно целиком */
   --play-size-narrow: 40px;  /* высота ▶ на узких экранах (до 360px шириной): там кадр маленький */
-  --slide-duration: .3s;     /* плавная смена главного кадра */
+  --slide-duration: .6s;     /* плавная смена главного кадра */
   --glass-bg: rgba(255, 255, 255, .18);        /* «стеклянные» кнопки: цвет заливки */
   --glass-border: rgba(255, 255, 255, .38);    /* ...рамка */
   --glass-blur: 14px;                          /* ...сила размытия за стеклом */
@@ -59,6 +74,23 @@
                                 (тот же принцип: видимый зазор в px между буквами) */
   --icon-w: 28px;            /* место под значок: ширина... */
   --icon-h: 24px;            /* ...и высота (сам значок стоит по центру этого места) */
+
+  /* Размеры шрифта: одна шкала на всю страницу. Каждый текст берёт размер отсюда (var(--fs-...)),
+     новый размер не придумываем - берём ближайший. Единицы rem: уважают размер шрифта, выбранный в браузере. */
+  --fs-2xs: .7rem;                    /* бейдж «В ЭФИРЕ», дата на миниатюре */
+  --fs-xs: .75rem;                    /* строка под именем, доп. строка кнопки, подпись на кадре */
+  --fs-sm: .88rem;                    /* подпись группы, ссылки «все стримы» и «← Все ссылки», подвал, подсказка */
+  --fs-md: 1rem;                      /* основной текст: описание, кнопки, номер карты */
+  --fs-title: 1.6rem;                 /* названия групп */
+  --fs-name: clamp(2.1rem, 9vw, 2.8rem);   /* имя в шапке */
+
+  /* Шрифты. Forum - заголовки и имя (у него одно начертание, 400), Manrope - весь остальной текст.
+     Файлы - assets/fonts/ (@font-face в начале файла); запасные - на случай, если не загрузились. */
+  --font-display: "Forum", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-body: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* Зернистость тёмной темы: нейтральный шум (в среднем не светлее и не темнее фона) */
+  --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='.33 .33 .33 0 0 .33 .33 .33 0 0 .33 .33 .33 0 0 0 0 0 0 1'/><feComponentTransfer><feFuncR type='linear' slope='1.7' intercept='-.35'/><feFuncG type='linear' slope='1.7' intercept='-.35'/><feFuncB type='linear' slope='1.7' intercept='-.35'/></feComponentTransfer></filter><rect width='220' height='220' filter='url(%23n)'/></svg>");
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -70,10 +102,12 @@ html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
   min-height: 100vh;
-  background: var(--bg-outer);
+  background:
+    radial-gradient(70% 40% at 50% 0%, var(--glint), transparent 70%),
+    var(--bg-outer);
   color: var(--text);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  font-size: 16px;
+  font-family: var(--font-body);
+  font-size: var(--fs-md);
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   transition: background-color .35s ease, color .35s ease;
@@ -99,10 +133,26 @@ a { color: inherit; }
   position: relative;
   max-width: 520px;
   margin: 0 auto;
-  background: var(--bg);
+  background-color: var(--bg);
+  /* Тёплые блики по бокам и мягкое затемнение к низу (оба оттенка - только свет) */
+  background-image:
+    radial-gradient(120% 36% at 100% 0%, var(--glint), transparent 64%),
+    radial-gradient(90% 26% at 0% 36%, var(--rose), transparent 66%),
+    radial-gradient(110% 26% at 100% 70%, var(--glint), transparent 68%),
+    linear-gradient(to bottom, transparent 72%, var(--vignette) 100%);
   min-height: 100vh;
   overflow: hidden;
   transition: background-color .35s ease;
+}
+/* Зерно - только в тёмной теме (в светлой фон ровный) */
+html[data-theme="dark"] .page {
+  background-image:
+    radial-gradient(120% 36% at 100% 0%, var(--glint), transparent 64%),
+    radial-gradient(90% 26% at 0% 36%, var(--rose), transparent 66%),
+    radial-gradient(110% 26% at 100% 70%, var(--glint), transparent 68%),
+    linear-gradient(to bottom, transparent 72%, var(--vignette) 100%),
+    var(--grain);
+  background-blend-mode: normal, normal, normal, normal, soft-light;
 }
 
 @media (min-width: 600px) {
@@ -120,7 +170,6 @@ a { color: inherit; }
   aspect-ratio: 4 / 5;
   max-height: 480px;
   width: 100%;
-  background: var(--accent-soft);
   isolation: isolate;
 }
 
@@ -130,38 +179,46 @@ a { color: inherit; }
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: var(--hero-pos, 50% 22%);
+  object-position: var(--hero-pos);
   z-index: -2;
 }
 
-/* Плавный переход фото в фон страницы + лёгкая тонировка */
+/* Плавный переход фото в фон страницы: нижняя часть фото становится прозрачной (маска),
+   и под ней виден сам фон страницы (с зерном и бликами), без заметного края. */
+.hero__img {
+  -webkit-mask-image: linear-gradient(to bottom, #000 42%, rgba(0, 0, 0, .18) 78%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 42%, rgba(0, 0, 0, .18) 78%, transparent 100%);
+}
+/* Лёгкая тонировка сверху */
 .hero::after {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
-  background:
-    linear-gradient(to bottom, var(--hero-tint) 0%, transparent 28%),
-    linear-gradient(to top, var(--bg) 0%, color-mix(in srgb, var(--bg) 82%, transparent) 22%, transparent 58%);
+  background: linear-gradient(to bottom, var(--hero-tint) 0%, transparent 28%);
 }
 
 /* Короткая шапка (отдельные страницы): полоска фото, затемнение сразу под глазами, имя и подпись.
    Что двигать: высоту - --hero-short-height; где начинается и кончается затемнение - --hero-short-solid
-   и --hero-short-fade (в % высоты шапки, считая снизу); какая часть фото видна - pages.<имя>.hero.position в config.js. */
+   и --hero-short-fade (в % высоты шапки, считая снизу); какая часть фото видна - --hero-short-pos. */
 .hero--short {
   aspect-ratio: auto;
   max-height: none;
   height: var(--hero-short-height);
 }
-.hero--short::after {
-  background:
-    linear-gradient(to bottom, var(--hero-tint) 0%, transparent 28%),
-    /* та же «мягкая» кривая, что у главной шапки: средняя точка (82% цвета фона) стоит на 38% пути от сплошной части к концу */
-    linear-gradient(to top,
-      var(--bg) 0%,
-      var(--bg) var(--hero-short-solid),
-      color-mix(in srgb, var(--bg) 82%, transparent) calc(var(--hero-short-solid) + (var(--hero-short-fade) - var(--hero-short-solid)) * .38),
-      transparent var(--hero-short-fade));
+.hero--short .hero__img {
+  object-position: var(--hero-short-pos);
+  /* та же «мягкая» кривая, что у главной шапки: средняя точка (18% фото) стоит на 38% пути от сплошной части к концу */
+  -webkit-mask-image: linear-gradient(to top,
+    transparent 0%,
+    transparent var(--hero-short-solid),
+    rgba(0, 0, 0, .18) calc(var(--hero-short-solid) + (var(--hero-short-fade) - var(--hero-short-solid)) * .38),
+    #000 var(--hero-short-fade));
+  mask-image: linear-gradient(to top,
+    transparent 0%,
+    transparent var(--hero-short-solid),
+    rgba(0, 0, 0, .18) calc(var(--hero-short-solid) + (var(--hero-short-fade) - var(--hero-short-solid)) * .38),
+    #000 var(--hero-short-fade));
 }
 .hero + .content--page { padding-top: 14px; }   /* шапка есть - переключателю место не нужно */
 
@@ -174,9 +231,9 @@ a { color: inherit; }
 
 .hero__name {
   margin: 0;
-  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
-  font-weight: 700;
-  font-size: clamp(2.1rem, 9vw, 2.8rem);
+  font-family: var(--font-display);
+  font-weight: 400;              /* у Forum одно начертание: жирный браузер бы дорисовал, и буквы поплыли бы */
+  font-size: var(--fs-name);
   line-height: 1.05;
   letter-spacing: .01em;
   color: var(--accent-strong);
@@ -186,7 +243,7 @@ html[data-theme="dark"] .hero__name { color: var(--text); }
 
 .hero__tagline {
   margin: 6px 0 0;
-  font-size: .8rem;
+  font-size: var(--fs-xs);
   letter-spacing: .22em;
   text-transform: uppercase;
   font-weight: 600;
@@ -221,7 +278,7 @@ html[data-theme="dark"] .hero__tagline { color: var(--accent-strong); }
   display: inline-flex; align-items: center;
   padding: 0 16px 0 14px;
   border-radius: 21px;
-  font-size: .85rem;
+  font-size: var(--fs-sm);
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
@@ -259,7 +316,7 @@ html[data-theme="light"] .theme-toggle .icon--moon { display: grid; }
   margin: 0;
   text-align: center;
   color: var(--muted);
-  font-size: .98rem;
+  font-size: var(--fs-md);
   white-space: pre-line;         /* "\n" в тексте из config.js превращается в перенос строки */
 }
 
@@ -276,19 +333,35 @@ html[data-theme="light"] .theme-toggle .icon--moon { display: grid; }
   flex-wrap: wrap;
 }
 
+/* Название между двумя тонкими линиями */
 .group__title {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 14px;
   margin: 0;
-  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-  font-size: 1.3rem;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: var(--fs-title);
+  letter-spacing: .01em;
+  white-space: nowrap;
   text-align: center;
   color: var(--accent-strong);
 }
+.group__title::before, .group__title::after {
+  content: "";
+  flex: 1 1 14px;
+  height: 1px;
+  background: linear-gradient(to right, transparent, var(--hair));
+}
+.group__title::after { background: linear-gradient(to left, transparent, var(--hair)); }
 html[data-theme="dark"] .group__title { color: var(--text); }
 
 .group__note {
   margin: 0;                     /* отступ от заголовка ставит скрипт (--gap-title-note) */
   text-align: center;
-  font-size: .88rem;
+  font-size: var(--fs-sm);
   color: var(--muted);
   white-space: pre-line;         /* "\n" в тексте из config.js превращается в перенос строки */
 }
@@ -318,17 +391,26 @@ html[data-theme="dark"] .group__title { color: var(--text); }
   min-height: var(--btn-height);
   margin: 0;
   padding: 6px var(--btn-pad-x);
-  border: 0;
   border-radius: var(--btn-radius);
   font: inherit;
   font-weight: 600;
-  font-size: 1.02rem;
+  font-size: var(--fs-md);
+  letter-spacing: .01em;
   line-height: 1.2;
   text-align: center;
   text-decoration: none;
   color: var(--btn-text);
-  background: linear-gradient(135deg, var(--btn-from), var(--btn-to));
-  box-shadow: var(--btn-shadow);
+  /* Бархатная подушка: градиент палитры, чуть темнее. background-origin: border-box - чтобы градиент
+     не повторялся под рамкой (иначе слева виден светлый край градиента, справа тёмный). */
+  background: linear-gradient(160deg,
+    color-mix(in srgb, var(--btn-from) 72%, #000) 0%,
+    color-mix(in srgb, var(--btn-to) 92%, #000) 100%);
+  background-origin: border-box;
+  border: 1px solid color-mix(in srgb, var(--btn-text) 20%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .14),
+    inset 0 -16px 26px -18px rgba(0, 0, 0, .6),
+    var(--btn-shadow);
   cursor: pointer;
   overflow: hidden;
   isolation: isolate;
@@ -359,58 +441,48 @@ html[data-theme="dark"] .group__title { color: var(--text); }
 .btn__main { display: block; }
 
 /* ДОПОЛНИТЕЛЬНЫЙ ТЕКСТ — один стиль для всех кнопок:
-   «Следующий музыкальный стрим», «Т-Банк (Анастасия Г.)», «(для вопросов и предложений)».
-   Заглавными буквами он шире: на экранах от 360px показываем заглавными,
-   на более узких — обычным регистром. */
+   «Следующий музыкальный стрим», «Т-Банк (Анастасия Г.)», «(для вопросов и предложений)». */
 .btn__caption {
   display: block;
-  font-size: .7rem;
-  font-weight: 600;
+  font-size: var(--fs-xs);
+  font-weight: 500;
   letter-spacing: .02em;
-  opacity: .82;
-}
-@media (min-width: 360px) {
-  .btn__caption {
-    text-transform: uppercase;
-    letter-spacing: .08em;
-  }
+  opacity: .85;
 }
 
 .btn--static .btn__main { font-weight: 700; }
 
 .btn__number {
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-weight: 700;
-  font-size: 1.05rem;
-  letter-spacing: .04em;
+  font-size: var(--fs-md);
+  letter-spacing: .07em;
   font-variant-numeric: tabular-nums;
 }
 
-/* Блик: в покое спрятан за краем и возвращается на место мгновенно,
-   а при наведении плавно пробегает слева направо. */
+/* Блик: тёплый свет в левом верхнем углу, как прожектор. В покое его нет, при наведении он медленно загорается. */
 .btn::after {
   content: "";
   position: absolute;
-  top: 0; bottom: 0; left: -60%;
-  width: 40%;
+  inset: 0;
   z-index: -1;
-  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .28), transparent);
-  transform: skewX(-18deg);
+  background: radial-gradient(120% 150% at 14% -30%, var(--glint-hot), transparent 62%);
+  opacity: 0;
+  transition: opacity var(--shine-duration) var(--ease);
 }
 
 /* Интерактивные кнопки реагируют на наведение. Расписание (.btn--static) — нет:
    оно не ссылка, и пусть не обещает действия. */
 .btn:not(.btn--static):hover {
   transform: translateY(var(--lift));
-  box-shadow: var(--btn-shadow-hover);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .2),
+    inset 0 -16px 26px -18px rgba(0, 0, 0, .6),
+    var(--btn-shadow-hover);
 }
-.btn:not(.btn--static):hover::after {
-  left: 130%;
-  transition: left var(--shine-duration) ease;
-}
+.btn:not(.btn--static):hover::after { opacity: 1; }
 .btn:not(.btn--static):hover .icon { transform: scale(var(--icon-hover-scale)); }
 .btn:not(.btn--static):active {
-  transform: translateY(0) scale(.98);
+  transform: scale(.985);
   transition-duration: var(--press-duration);
 }
 
@@ -435,25 +507,38 @@ html[data-theme="dark"] .group__title { color: var(--text); }
   100% { transform: scale(1); }
 }
 
-/* ---------- «В эфире»: рамка вокруг группы (статичная) + бейдж ---------- */
-.badge-live {
+/* ---------- «В эфире»: рамка вокруг группы и маркер на кнопках площадок ---------- */
+/* Маркер (капсула «в эфире» с точкой) лежит на кнопке справа и не двигает текст: он не занимает места в строке.
+   Показывается только на кнопках площадок, где сейчас идёт эфир (класс is-streaming ставит app.js). */
+.live-chip {
   display: none;
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  transform: translateY(-50%);
   align-items: center;
   gap: 6px;
-  padding: 3px 10px 3px 8px;
+  padding: 4px 10px 4px 8px;
   border-radius: 999px;
-  font-size: .7rem;
-  font-weight: 800;
-  letter-spacing: .12em;
-  color: #fff;
-  background: var(--live);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: .01em;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--btn-text);
+  background: color-mix(in srgb, #000 28%, transparent);
+  box-shadow: inset 0 0 0 1px var(--live);
+  pointer-events: none;
 }
-.badge-live::before {
+.btn.is-streaming .live-chip { display: inline-flex; }
+.live-chip::before {
   content: "";
-  width: 8px; height: 8px;
+  width: 7px; height: 7px;
   border-radius: 50%;
-  background: #fff;
-  animation: blink var(--blink-duration) ease-in-out infinite;
+  color: var(--live);                      /* цвет точки и её свечения - один и тот же, цвет «в эфире» из палитры */
+  background: currentColor;
+  box-shadow: 0 0 7px 1px currentColor;
+  animation: blink var(--blink-duration) ease-in-out infinite;     /* точка мягко «дышит»: меняется свечение, сам цвет не тускнеет */
 }
 
 /* Рамка и свечение — на отдельном слое (::before), чтобы не конфликтовать
@@ -463,15 +548,15 @@ html[data-theme="dark"] .group__title { color: var(--text); }
   position: absolute;
   inset: -14px -10px -12px;
   z-index: -1;
-  border-radius: 26px;
-  border: 2px solid var(--live);
+  border-radius: 24px;
+  border: 1px solid var(--live);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--live) 14%, transparent),
               0 0 26px -2px var(--live-glow);
   pointer-events: none;
+  animation: breathe 4.2s ease-in-out infinite;
 }
-.group.is-live .badge-live { display: inline-flex; }
-
-@keyframes blink { 50% { opacity: .25; } }
+@keyframes blink { 50% { box-shadow: 0 0 2px 0 currentColor; transform: scale(.82); } }
+@keyframes breathe { 50% { opacity: .55; } }   /* рамка «В эфире» дышит ровно и глубоко */
 
 /* ---------- Прошедшие стримы ----------
    Главный кадр 16:9, поверх его нижней части - ряд из трёх миниатюр. Размер миниатюр считается
@@ -489,11 +574,11 @@ html[data-theme="dark"] .group__title { color: var(--text); }
 .streams__main {
   position: relative;
   aspect-ratio: 16 / 9;
-  border-radius: 20px;
+  border-radius: 16px;
   overflow: hidden;
   background: var(--accent-soft);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow);
+  border: 1px solid var(--hair);
+  box-shadow: 0 24px 40px -22px rgba(0, 0, 0, .75);
   touch-action: pan-y;            /* вертикальная прокрутка страницы работает, горизонтальный свайп наш */
   user-select: none;
   -webkit-user-select: none;
@@ -527,7 +612,7 @@ html[data-theme="dark"] .group__title { color: var(--text); }
   top: 10px; left: 10px;
   padding: 5px 12px;
   border-radius: 999px;
-  font-size: .76rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: .01em;
   pointer-events: none;
@@ -621,8 +706,8 @@ html[data-theme="dark"] .group__title { color: var(--text); }
   width: 100%;
   aspect-ratio: 16 / 9;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, .5);
-  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--btn-text) 38%, transparent);
+  border-radius: 10px;
   overflow: hidden;
   background: var(--accent-soft);
   box-shadow: 0 10px 22px -6px rgba(20, 4, 10, .55);
@@ -637,7 +722,7 @@ html[data-theme="dark"] .group__title { color: var(--text); }
   right: 6px; bottom: 6px;          /* справа: левый край миниатюры закрыт соседней */
   padding: 2px 7px;
   border-radius: 999px;
-  font-size: .64rem;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   color: #fff;
   background: rgba(20, 4, 10, .5);
@@ -649,7 +734,7 @@ html[data-theme="dark"] .group__title { color: var(--text); }
   display: block;
   margin-top: 12px;
   text-align: center;
-  font-size: .88rem;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 
@@ -664,7 +749,8 @@ html[data-theme="dark"] .group__title { color: var(--text); }
 .footer {
   padding: 4px 18px calc(26px + env(safe-area-inset-bottom, 0px));
   text-align: center;
-  font-size: .88rem;
+  font-size: var(--fs-sm);
+  letter-spacing: .02em;
   color: var(--muted);
 }
 
@@ -675,7 +761,7 @@ html[data-theme="dark"] .group__title { color: var(--text); }
   z-index: 50;
   padding: 10px 18px;
   border-radius: 999px;
-  font-size: .92rem;
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--btn-text);
   background: var(--accent-strong);
@@ -705,5 +791,4 @@ html[data-theme="dark"] .toast { background: var(--btn-from); }
     transition-duration: .001ms !important;
   }
   .reveal { opacity: 1; transform: none; }
-  .btn::after { display: none; }
 }

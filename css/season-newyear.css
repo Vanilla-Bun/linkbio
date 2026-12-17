@@ -1,0 +1,147 @@
+/* =====================================================================
+   НОВОГОДНЕЕ ОФОРМЛЕНИЕ (css/season-newyear.css) - надстройка поверх основного дизайна.
+   Включается в config.js: theme.newYear: true. Работает только на главной (в support/ не подключается).
+   Что добавляет: гирлянду в шапке, иней по краям фото, спокойный снег, рамку «в эфире» из огоньков цветов гирлянды.
+   Кнопка-снежинка слева в шапке (js/winter.js) выключает для зрителя снег и мерцание: снег плавно исчезает,
+   гирлянда горит ровно (все лампочки сразу), иней и рамка «в эфире» остаются.
+   Правила действуют только при <html data-winter="on">; состояние кнопки - <html data-snow="off">.
+   Снег - три слоя с повторяющейся плиткой, которые плавно сдвигаются целиком (transform на видеокарте, без JS в цикле).
+   Картинки (гирлянда, снег, иней, огоньки рамки) вшиты в этот файл как SVG; цвета в них заданы прямо, это единственное исключение.
+   ===================================================================== */
+:root {
+  --w-gold:  255, 207, 138;    /* свет гирлянды: тёплое золото (RGB для rgba) */
+  --w-cream: 255, 240, 214;
+  --w-peach: 255, 181, 138;
+  --w-wire:  url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%22192%22%20height=%2256%22%20viewBox=%220%200%20192%2056%22%3E%3Cpath%20d=%22M0%206Q48%2046%2096%206Q144%2046%20192%206%22%20fill=%22none%22%20stroke=%22%232a0e14%22%20stroke-opacity=%22.6%22%20stroke-width=%221.5%22/%3E%3Crect%20x=%2221.5%22%20y=%2219.5%22%20width=%225%22%20height=%224%22%20rx=%221%22%20fill=%22%232a0e14%22%20fill-opacity=%22.8%22/%3E%3Cellipse%20cx=%2224%22%20cy=%2229%22%20rx=%224.2%22%20ry=%225.6%22%20fill=%22%23ffcf8a%22%20fill-opacity=%22.55%22%20stroke=%22%232a0e14%22%20stroke-opacity=%22.35%22%20stroke-width=%22.8%22/%3E%3Crect%20x=%2269.5%22%20y=%2219.5%22%20width=%225%22%20height=%224%22%20rx=%221%22%20fill=%22%232a0e14%22%20fill-opacity=%22.8%22/%3E%3Cellipse%20cx=%2272%22%20cy=%2229%22%20rx=%224.2%22%20ry=%225.6%22%20fill=%22%23ff6b86%22%20fill-opacity=%22.55%22%20stroke=%22%232a0e14%22%20stroke-opacity=%22.35%22%20stroke-width=%22.8%22/%3E%3Crect%20x=%22117.5%22%20y=%2219.5%22%20width=%225%22%20height=%224%22%20rx=%221%22%20fill=%22%232a0e14%22%20fill-opacity=%22.8%22/%3E%3Cellipse%20cx=%22120%22%20cy=%2229%22%20rx=%224.2%22%20ry=%225.6%22%20fill=%22%23fff0d6%22%20fill-opacity=%22.55%22%20stroke=%22%232a0e14%22%20stroke-opacity=%22.35%22%20stroke-width=%22.8%22/%3E%3Crect%20x=%22165.5%22%20y=%2219.5%22%20width=%225%22%20height=%224%22%20rx=%221%22%20fill=%22%232a0e14%22%20fill-opacity=%22.8%22/%3E%3Cellipse%20cx=%22168%22%20cy=%2229%22%20rx=%224.2%22%20ry=%225.6%22%20fill=%22%23ffb58a%22%20fill-opacity=%22.55%22%20stroke=%22%232a0e14%22%20stroke-opacity=%22.35%22%20stroke-width=%22.8%22/%3E%3C/svg%3E");
+  --w-frost: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%27240%27%20height=%27240%27%3E%3Cfilter%20id=%27f%27%20x=%270%27%20y=%270%27%20width=%27100%25%27%20height=%27100%25%27%20color-interpolation-filters=%27sRGB%27%3E%3CfeTurbulence%20type=%27fractalNoise%27%20baseFrequency=%27.035%20.05%27%20numOctaves=%274%27%20seed=%275%27%20stitchTiles=%27stitch%27/%3E%3CfeColorMatrix%20values=%270%200%200%200%201%200%200%200%200%201%200%200%200%200%201%202.8%200%200%200%20-.9%27/%3E%3C/filter%3E%3Crect%20width=%27240%27%20height=%27240%27%20filter=%27url(%23f)%27/%3E%3C/svg%3E");
+  --w-snow-far:  url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%22300%22%20height=%22300%22%20viewBox=%220%200%20300%20300%22%3E%3Ccircle%20cx=%22135.7%22%20cy=%22167.9%22%20r=%221.04%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.55%22/%3E%3Ccircle%20cx=%22277.3%22%20cy=%22139.7%22%20r=%221.53%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.70%22/%3E%3Ccircle%20cx=%2255.4%22%20cy=%22153.6%22%20r=%221.21%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.77%22/%3E%3Ccircle%20cx=%22189.0%22%20cy=%22237.9%22%20r=%221.13%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.70%22/%3E%3Ccircle%20cx=%2228.2%22%20cy=%2291.0%22%20r=%221.04%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.63%22/%3E%3Ccircle%20cx=%2227.2%22%20cy=%22242.9%22%20r=%221.46%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.77%22/%3E%3Ccircle%20cx=%22208.0%22%20cy=%2212.6%22%20r=%221.52%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.62%22/%3E%3Ccircle%20cx=%22294.7%22%20cy=%22289.4%22%20r=%221.31%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.59%22/%3E%3Ccircle%20cx=%22132.2%22%20cy=%22252.7%22%20r=%221.00%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.65%22/%3E%3Ccircle%20cx=%22137.2%22%20cy=%2283.4%22%20r=%221.49%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.75%22/%3E%3Ccircle%20cx=%22252.1%22%20cy=%22212.3%22%20r=%221.40%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.79%22/%3E%3Ccircle%20cx=%2286.7%22%20cy=%2221.1%22%20r=%221.09%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.55%22/%3E%3Ccircle%20cx=%22233.6%22%20cy=%2280.9%22%20r=%221.22%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.58%22/%3E%3Ccircle%20cx=%22207.4%22%20cy=%22175.3%22%20r=%221.05%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.62%22/%3E%3Ccircle%20cx=%22187.5%22%20cy=%22114.7%22%20r=%221.34%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.65%22/%3E%3Ccircle%20cx=%2290.3%22%20cy=%22203.4%22%20r=%221.12%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.75%22/%3E%3C/svg%3E");
+  --w-snow-mid:  url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%22400%22%20height=%22400%22%20viewBox=%220%200%20400%20400%22%3E%3Ccircle%20cx=%22383.3%22%20cy=%2256.1%22%20r=%222.35%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.61%22/%3E%3Ccircle%20cx=%2273.7%22%20cy=%2248.2%22%20r=%221.70%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.75%22/%3E%3Ccircle%20cx=%22260.6%22%20cy=%22138.3%22%20r=%221.88%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.83%22/%3E%3Ccircle%20cx=%22240.5%22%20cy=%22372.8%22%20r=%222.22%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.74%22/%3E%3Ccircle%20cx=%22352.5%22%20cy=%22235.8%22%20r=%221.75%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.67%22/%3E%3Ccircle%20cx=%22125.0%22%20cy=%22312.4%22%20r=%221.77%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.62%22/%3E%3Ccircle%20cx=%2212.9%22%20cy=%22370.0%22%20r=%222.17%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.65%22/%3E%3Ccircle%20cx=%22142.3%22%20cy=%22172.7%22%20r=%222.39%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.79%22/%3E%3Ccircle%20cx=%22209.6%22%20cy=%22233.8%22%20r=%221.56%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.75%22/%3E%3Ccircle%20cx=%22188.0%22%20cy=%2283.1%22%20r=%222.10%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.61%22/%3E%3Ccircle%20cx=%2215.3%22%20cy=%22151.1%22%20r=%221.99%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.61%22/%3E%3C/svg%3E");
+  --w-snow-near: url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%22520%22%20height=%22520%22%20viewBox=%220%200%20520%20520%22%3E%3Cfilter%20id=%22b%22%20x=%22-20%25%22%20y=%22-20%25%22%20width=%22140%25%22%20height=%22140%25%22%3E%3CfeGaussianBlur%20stdDeviation=%220.6%22/%3E%3C/filter%3E%3Cg%20filter=%22url(%23b)%22%3E%3Ccircle%20cx=%22296.6%22%20cy=%22328.8%22%20r=%223.67%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.86%22/%3E%3Ccircle%20cx=%22424.8%22%20cy=%22144.2%22%20r=%222.73%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.87%22/%3E%3Ccircle%20cx=%22261.8%22%20cy=%22502.4%22%20r=%223.73%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.90%22/%3E%3Ccircle%20cx=%22490.7%22%20cy=%22330.5%22%20r=%223.02%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.80%22/%3E%3Ccircle%20cx=%22156.7%22%20cy=%22160.8%22%20r=%222.54%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.89%22/%3E%3Ccircle%20cx=%2229.1%22%20cy=%22509.6%22%20r=%222.62%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.75%22/%3E%3Ccircle%20cx=%22147.7%22%20cy=%22379.7%22%20r=%222.45%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.74%22/%3E%3C/g%3E%3C/svg%3E");
+}
+html[data-theme="light"] {
+  --w-snow-far:  url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%22300%22%20height=%22300%22%20viewBox=%220%200%20300%20300%22%3E%3Ccircle%20cx=%22135.7%22%20cy=%22167.9%22%20r=%221.04%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.55%22/%3E%3Ccircle%20cx=%22277.3%22%20cy=%22139.7%22%20r=%221.53%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.70%22/%3E%3Ccircle%20cx=%2255.4%22%20cy=%22153.6%22%20r=%221.21%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.77%22/%3E%3Ccircle%20cx=%22189.0%22%20cy=%22237.9%22%20r=%221.13%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.70%22/%3E%3Ccircle%20cx=%2228.2%22%20cy=%2291.0%22%20r=%221.04%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.63%22/%3E%3Ccircle%20cx=%2227.2%22%20cy=%22242.9%22%20r=%221.46%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.77%22/%3E%3Ccircle%20cx=%22208.0%22%20cy=%2212.6%22%20r=%221.52%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.62%22/%3E%3Ccircle%20cx=%22294.7%22%20cy=%22289.4%22%20r=%221.31%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.59%22/%3E%3Ccircle%20cx=%22132.2%22%20cy=%22252.7%22%20r=%221.00%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.65%22/%3E%3Ccircle%20cx=%22137.2%22%20cy=%2283.4%22%20r=%221.49%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.75%22/%3E%3Ccircle%20cx=%22252.1%22%20cy=%22212.3%22%20r=%221.40%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.79%22/%3E%3Ccircle%20cx=%2286.7%22%20cy=%2221.1%22%20r=%221.09%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.55%22/%3E%3Ccircle%20cx=%22233.6%22%20cy=%2280.9%22%20r=%221.22%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.58%22/%3E%3Ccircle%20cx=%22207.4%22%20cy=%22175.3%22%20r=%221.05%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.62%22/%3E%3Ccircle%20cx=%22187.5%22%20cy=%22114.7%22%20r=%221.34%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.65%22/%3E%3Ccircle%20cx=%2290.3%22%20cy=%22203.4%22%20r=%221.12%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.75%22/%3E%3C/svg%3E");
+  --w-snow-mid:  url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%22400%22%20height=%22400%22%20viewBox=%220%200%20400%20400%22%3E%3Ccircle%20cx=%22383.3%22%20cy=%2256.1%22%20r=%222.35%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.61%22%20stroke=%22%237b2d3b%22%20stroke-opacity=%22.3%22%20stroke-width=%22.7%22/%3E%3Ccircle%20cx=%2273.7%22%20cy=%2248.2%22%20r=%221.70%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.75%22/%3E%3Ccircle%20cx=%22260.6%22%20cy=%22138.3%22%20r=%221.88%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.83%22/%3E%3Ccircle%20cx=%22240.5%22%20cy=%22372.8%22%20r=%222.22%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.74%22%20stroke=%22%237b2d3b%22%20stroke-opacity=%22.3%22%20stroke-width=%22.7%22/%3E%3Ccircle%20cx=%22352.5%22%20cy=%22235.8%22%20r=%221.75%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.67%22/%3E%3Ccircle%20cx=%22125.0%22%20cy=%22312.4%22%20r=%221.77%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.62%22/%3E%3Ccircle%20cx=%2212.9%22%20cy=%22370.0%22%20r=%222.17%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.65%22%20stroke=%22%237b2d3b%22%20stroke-opacity=%22.3%22%20stroke-width=%22.7%22/%3E%3Ccircle%20cx=%22142.3%22%20cy=%22172.7%22%20r=%222.39%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.79%22%20stroke=%22%237b2d3b%22%20stroke-opacity=%22.3%22%20stroke-width=%22.7%22/%3E%3Ccircle%20cx=%22209.6%22%20cy=%22233.8%22%20r=%221.56%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.75%22/%3E%3Ccircle%20cx=%22188.0%22%20cy=%2283.1%22%20r=%222.10%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.61%22%20stroke=%22%237b2d3b%22%20stroke-opacity=%22.3%22%20stroke-width=%22.7%22/%3E%3Ccircle%20cx=%2215.3%22%20cy=%22151.1%22%20r=%221.99%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.61%22%20stroke=%22%237b2d3b%22%20stroke-opacity=%22.3%22%20stroke-width=%22.7%22/%3E%3C/svg%3E");
+  --w-snow-near: url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%22520%22%20height=%22520%22%20viewBox=%220%200%20520%20520%22%3E%3Cfilter%20id=%22b%22%20x=%22-20%25%22%20y=%22-20%25%22%20width=%22140%25%22%20height=%22140%25%22%3E%3CfeGaussianBlur%20stdDeviation=%220.6%22/%3E%3C/filter%3E%3Cg%20filter=%22url(%23b)%22%3E%3Ccircle%20cx=%22296.6%22%20cy=%22328.8%22%20r=%223.67%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.86%22%20stroke=%22%237b2d3b%22%20stroke-opacity=%22.3%22%20stroke-width=%22.7%22/%3E%3Ccircle%20cx=%22424.8%22%20cy=%22144.2%22%20r=%222.73%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.87%22%20stroke=%22%237b2d3b%22%20stroke-opacity=%22.3%22%20stroke-width=%22.7%22/%3E%3Ccircle%20cx=%22261.8%22%20cy=%22502.4%22%20r=%223.73%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.90%22%20stroke=%22%237b2d3b%22%20stroke-opacity=%22.3%22%20stroke-width=%22.7%22/%3E%3Ccircle%20cx=%22490.7%22%20cy=%22330.5%22%20r=%223.02%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.80%22%20stroke=%22%237b2d3b%22%20stroke-opacity=%22.3%22%20stroke-width=%22.7%22/%3E%3Ccircle%20cx=%22156.7%22%20cy=%22160.8%22%20r=%222.54%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.89%22%20stroke=%22%237b2d3b%22%20stroke-opacity=%22.3%22%20stroke-width=%22.7%22/%3E%3Ccircle%20cx=%2229.1%22%20cy=%22509.6%22%20r=%222.62%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.75%22%20stroke=%22%237b2d3b%22%20stroke-opacity=%22.3%22%20stroke-width=%22.7%22/%3E%3Ccircle%20cx=%22147.7%22%20cy=%22379.7%22%20r=%222.45%22%20fill=%22%23fffaf6%22%20fill-opacity=%220.74%22%20stroke=%22%237b2d3b%22%20stroke-opacity=%22.3%22%20stroke-width=%22.7%22/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* ---------- Кнопка-выключатель: рядом с кнопкой темы ---------- */
+.winter-toggle { right: auto; left: 14px; }
+.winter-toggle[aria-pressed="false"]::after {      /* выключено: снежинка перечёркнута */
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 26px;
+  height: 1.6px;
+  border-radius: 1px;
+  background: currentColor;
+  transform: rotate(-45deg);
+}
+
+/* ---------- Пока оформление не включено в config.js, декор скрыт ---------- */
+.winter-hero, .w-snow { display: none; }
+html[data-winter="on"] .winter-hero { display: block; animation: w-in 1.4s ease backwards; }
+@keyframes w-in { from { opacity: 0; } }
+
+/* Мигание гирлянды: глубина «затухания» --w-dim. Кнопка-снежинка ставит 1 (лампочки не гаснут), значение меняется плавно. */
+@property --w-dim { syntax: "<number>"; inherits: true; initial-value: .22; }
+@keyframes w-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: var(--w-dim); } }
+
+/* ---------- Шапка: гирлянда и иней ---------- */
+.winter-hero {
+  position: absolute;
+  inset: 0;
+  z-index: 0;                 /* над фото, под именем (оно позже в разметке) и под кнопкой темы */
+  overflow: hidden;
+  pointer-events: none;
+  --tw: 2.8s;                 /* период мигания гирлянды; при стриме короче */
+  --w-dim: .22;
+  transition: --w-dim 1.4s ease;
+}
+html[data-snow="off"] .winter-hero { --w-dim: 1; }
+.page:has(.group.is-live) .winter-hero { --tw: 1.4s; }
+
+.winter-hero i { position: absolute; display: block; }
+.w-wire, .w-glow-a, .w-glow-b {
+  inset: 0 0 auto 0;
+  height: 56px;
+  background-repeat: repeat-x;
+  background-size: 192px 56px;
+  background-position: 50% 0;
+}
+.w-wire { background-image: var(--w-wire); }
+.w-glow-a, .w-glow-b { mix-blend-mode: screen; animation: w-twinkle var(--tw) ease-in-out infinite; }
+.w-glow-a {
+  background-image:
+    radial-gradient(circle at 24px 29px, #fff8ec 0 2.4px, rgba(var(--w-gold), .95) 3px, rgba(var(--w-gold), .4) 7px, transparent 19px),
+    radial-gradient(circle at 120px 29px, #fffdf6 0 2.4px, rgba(var(--w-cream), .95) 3px, rgba(var(--w-cream), .4) 7px, transparent 19px);
+}
+.w-glow-b {
+  animation-delay: calc(var(--tw) / -2);
+  background-image:
+    radial-gradient(circle at 72px 29px, #fff0f2 0 2.4px, color-mix(in srgb, var(--live) 95%, transparent) 3px, color-mix(in srgb, var(--live) 42%, transparent) 7px, transparent 19px),
+    radial-gradient(circle at 168px 29px, #fff5ec 0 2.4px, rgba(var(--w-peach), .95) 3px, rgba(var(--w-peach), .4) 7px, transparent 19px);
+}
+
+/* Иней по бокам и сверху: тонкий белый налёт, неровную кромку даёт маска из шума.
+   Вторая маска гасит иней к нижней части кадра (там имя и текст); маски перемножаются (intersect). */
+.w-frost {
+  inset: 0;
+  background:
+    linear-gradient(to right, rgba(255, 255, 255, .5), transparent 13%),
+    linear-gradient(to left,  rgba(255, 255, 255, .5), transparent 13%),
+    linear-gradient(to bottom, rgba(255, 255, 255, .4), transparent 8%);
+  -webkit-mask-image: var(--w-frost), linear-gradient(to bottom, #000 38%, transparent 74%);
+  mask-image: var(--w-frost), linear-gradient(to bottom, #000 38%, transparent 74%);
+  -webkit-mask-size: 240px 240px, 100% 100%;
+  mask-size: 240px 240px, 100% 100%;
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+
+/* ---------- Снег: три слоя (дальний мелкий и медленный, ближний крупный) ---------- */
+.w-snow {
+  /* показ и скрытие плавные: opacity, затем display (transition-behavior: allow-discrete) */
+  transition: opacity 1.6s ease, display 1.6s allow-discrete;
+  position: fixed;
+  inset: 0;
+  z-index: 30;                /* поверх страницы, под подсказкой «скопировано» (50) */
+  overflow: hidden;
+  pointer-events: none;
+}
+.w-snow i {
+  position: absolute;
+  left: -30px; right: -30px;                         /* запас по бокам под покачивание */
+  top: calc(var(--t) * -1);
+  height: calc(100% + var(--t));                     /* на одну плитку выше экрана: так сдвиг на плитку бесшовный */
+  background-repeat: repeat;
+  background-size: var(--t) var(--t);
+  will-change: transform;
+  animation: w-fall var(--fall) linear infinite, w-sway var(--sway) ease-in-out infinite alternate;
+}
+.w-snow i:nth-child(1) { --t: 300px; --fall: 25s; --sway: 9s;  background-image: var(--w-snow-far);  opacity: .55; }
+.w-snow i:nth-child(2) { --t: 400px; --fall: 20s; --sway: 12s; background-image: var(--w-snow-mid);  opacity: .75; }
+.w-snow i:nth-child(3) { --t: 520px; --fall: 17s; --sway: 15s; background-image: var(--w-snow-near); opacity: .9; }
+html[data-winter="on"] .w-snow { display: block; animation: w-in 1.4s ease backwards; }
+html[data-winter="on"][data-snow="off"] .w-snow { opacity: 0; display: none; }
+@starting-style { html[data-winter="on"] .w-snow { opacity: 0; } }
+@keyframes w-fall { to { transform: translate3d(0, var(--t), 0); } }
+@keyframes w-sway { from { translate: -14px 0; } to { translate: 14px 0; } }
+
+/* ---------- «В эфире»: рамка из огоньков цветов гирлянды (ровная, без пульсации; кнопка-снежинка её не трогает) ------
+   Рамка - тот же контур, что в основной теме (скругление 24px, отступы как у .group.is-live::before), огоньки стоят по
+   контуру с равным шагом. Их рисует js/winter.js (<svg class="w-frame"> внутри группы); основная рамка в этой теме скрыта. */
+html[data-winter="on"] .group.is-live::before { display: none; }
+.w-frame { display: none; position: absolute; inset: -14px -10px -12px; z-index: -1; width: calc(100% + 20px); height: calc(100% + 26px); pointer-events: none; overflow: visible; }
+html[data-winter="on"] .group.is-live > .w-frame { display: block; }
+.w-frame circle[data-c] { stroke: #5e1f2c; stroke-opacity: .5; stroke-width: .7; }
+
+/* Точка у «в эфире» - в цветах гирлянды, как лампочки (при выключенном мерцании - тёплое золото) */
+html[data-winter="on"] .live-chip::before { animation: blink var(--blink-duration) ease-in-out infinite, w-dot 6s steps(1, end) infinite; }
+html[data-winter="on"][data-snow="off"] .live-chip::before { animation: blink var(--blink-duration) ease-in-out infinite; color: rgb(var(--w-gold)); }
+@keyframes w-dot { 0% { color: #ffcf8a; } 25% { color: #ff6b86; } 50% { color: #fff0d6; } 75% { color: #ffb58a; } }
+
+/* ---------- Меньше движения: снег не показываем, гирлянда горит ровно (общее правило style.css гасит мигание) ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .w-snow { display: none !important; }
+}

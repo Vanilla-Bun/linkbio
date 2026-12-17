@@ -24,19 +24,20 @@
   var TOAST_MS = 2200;           // сколько висит подсказка «Номер карты скопирован» и галочка на кнопке
   var SCHEDULE_REFRESH_MS = 60000;   // как часто обновлять кнопку расписания
   var CARD_GROUP_MIN_DIGITS = 13;    // номер карты от стольких цифр показываем группами по 4
-  var STREAMS_DATA_URL = "data/streams.json";    // где лежат данные о стримах, если не задано в config.js
+  var STREAMS_DATA_URL = "data/streams.json";    // где лежат данные о стримах, если не задано в config.js (путь от корня сайта)
   var STREAMS_MAX = 4;                           // сколько стримов показывать максимум (1 главный + 3 в ряду)
   var STREAMS_MORE_TEXT = "Все стримы на YouTube →";
   var STREAM_TZ = "Europe/Moscow";               // по какому часовому поясу писать дату стрима
   var SWIPE_MIN_PX = 40;                         // насколько надо сдвинуть палец, чтобы это считалось свайпом
   var SWIPE_TAP_SLOP_PX = 10;                    // меньший сдвиг считается нажатием, а не свайпом
-  var FALLBACK_LABEL = "Следующий стрим";      // если в config.js не задан schedule.fallbackLabel
-  var NO_DATE_TEXT = "Скоро объявим дату";     // если ближайшего стрима нет
-  var LIVE_LABEL = "В ЭФИРЕ";                  // если в config.js не задан live.label
+  var FALLBACK_LABEL = "Следующий стрим";      // подпись кнопки, пока нет ни расписания, ни запасной копии
+  var NO_DATE_TEXT = "Скоро объявим дату";     // если расписания нет совсем (данных нет или они неверны)
+  var LIVE_LABEL = "в эфире";                  // если в config.js не задан live.label
   var LIVE_POLL_MS = 10 * 60 * 1000;           // как часто спрашивать «идёт ли стрим» (кроме загрузки страницы и возврата на вкладку)
-  var LIVE_FETCH_TIMEOUT_MS = 8000;            // сколько ждать ответа Worker
+  var API_TIMEOUT_MS = 8000;                   // сколько ждать ответа Worker (расписание и «в эфире»)
+  var SCHEDULE_FETCH_MIN_MS = 5 * 60 * 1000;   // как часто можно заново запрашивать расписание
+  var SCHEDULE_CACHE_KEY = "lb-schedule";      // копия расписания в браузере (localStorage)
   var BACK_TEXT = "Все ссылки";                // ссылка «← Все ссылки» на отдельных страницах (pages.<имя>.back.text)
-  var SUBPAGE_TAGLINE = "Страница поддержки";  // подпись под именем в короткой шапке (pages.<имя>.hero.tagline)
 
   /* ---------- маленькие помощники ---------- */
   function el(tag, className, text) {
@@ -143,11 +144,25 @@
   var capCanvas = document.createElement("canvas").getContext("2d");
 
   function baselineY(node) {
+    // Во flex/grid-контейнере (заголовок группы с линиями по бокам) метка стала бы отдельным элементом
+    // и встала бы по центру блока, а не на строку. Поэтому на время замера прячем содержимое в строчную обёртку.
+    var flow = /flex|grid/.test(getComputedStyle(node).display);
+    var host = node, wrap = null;
+    if (flow) {
+      wrap = document.createElement("span");
+      while (node.firstChild) wrap.appendChild(node.firstChild);
+      node.appendChild(wrap);
+      host = wrap;
+    }
     var probe = document.createElement("span");
     probe.style.cssText = "display:inline-block;width:0;height:0";
-    node.appendChild(probe);
+    host.appendChild(probe);
     var y = probe.getBoundingClientRect().bottom;
-    node.removeChild(probe);
+    host.removeChild(probe);
+    if (wrap) {
+      while (wrap.firstChild) node.insertBefore(wrap.firstChild, wrap);
+      node.removeChild(wrap);
+    }
     return y;
   }
 
@@ -224,6 +239,7 @@
       var upper = kids[0], lower = kids[1];
       lower.style.marginTop = "";
       if (!boxes[i].clientWidth) continue;                       // скрыто
+      if (upper.style.display === "none" || lower.style.display === "none") continue;   // одна строка: выравнивать нечего
       var gap = (baselineY(lower) - capHeight(lower)) - (baselineY(upper) + inkDescent(upper));
       if (isFinite(gap)) lower.style.marginTop = (Math.round((target - gap) * 10) / 10) + "px";
     }
@@ -282,21 +298,13 @@
   }
 
   /* ---------- шапка ---------- */
-  // opts (для отдельных страниц): root - префикс к путям ("../"), tagline, position
+  // Фото уже лежит в <header id="hero"> в HTML (и главной, и отдельных страниц); здесь добавляются
+  // ссылка «назад», переключатель темы, имя и подпись.
+  // opts (для отдельных страниц): back - ссылка «← Все ссылки», tagline - подпись под именем
   function buildHero(opts) {
     opts = opts || {};
     var p = cfg.profile || {};
     var hero = document.getElementById("hero");
-
-    if (p.heroImage) {
-      var img = el("img", "hero__img");
-      img.src = (opts.root || "") + p.heroImage;
-      img.alt = p.heroAlt || p.name || "";
-      img.decoding = "async";
-      img.fetchPriority = "high";
-      hero.style.setProperty("--hero-pos", opts.position || p.heroPosition || "50% 22%");
-      hero.appendChild(img);
-    }
 
     if (opts.back) hero.appendChild(opts.back);
     hero.appendChild(buildThemeToggle());
@@ -315,6 +323,51 @@
 
   /* ---------- кнопка-расписание (не ссылка, но выглядит как кнопка) ---------- */
   var scheduleEls = null;
+  // Данные расписания (формат - js/schedule.js). Сейчас это запасная копия из config.js;
+  // расписание с сервера (Worker, GET /schedule) подключается отдельным шагом и заменит эту переменную.
+  // Порядок источников: свежий ответ сервера -> копия прошлого ответа в браузере -> schedule.fallback из config.js.
+  var scheduleData = loadCachedSchedule() || (cfg.schedule && cfg.schedule.fallback) || null;
+
+  function apiUrl(path) {
+    var base = typeof cfg.api === "string" ? cfg.api.replace(/\/+$/, "") : "";
+    return base ? base + path : "";
+  }
+
+  // Принимаем только расписание, которое проходит ту же проверку, что и на сервере.
+  function acceptableSchedule(d) {
+    return !!d && typeof d === "object" && window.LBSchedule && window.LBSchedule.validate(d).length === 0;
+  }
+
+  function loadCachedSchedule() {
+    try {
+      var d = JSON.parse(localStorage.getItem(SCHEDULE_CACHE_KEY));
+      return acceptableSchedule(d) ? d : null;
+    } catch (e) { return null; }
+  }
+
+  // Спрашиваем сервер при загрузке и при возврате на вкладку (не чаще раза в SCHEDULE_FETCH_MIN_MS).
+  // Любая ошибка (нет сети, 404 «ещё не задано», неверные данные) - остаёмся с тем, что уже есть.
+  var scheduleBusy = false, scheduleFetchedAt = 0;
+  function fetchSchedule() {
+    var href = apiUrl("/schedule");
+    if (!href || scheduleBusy || !window.LBSchedule || !cfg.schedule) return;
+    if (Date.now() - scheduleFetchedAt < SCHEDULE_FETCH_MIN_MS) return;
+    scheduleBusy = true;
+    var ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, API_TIMEOUT_MS);
+    fetch(href, ctrl ? { signal: ctrl.signal } : {})
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!acceptableSchedule(d)) return;
+        scheduleFetchedAt = Date.now();
+        scheduleData = d;
+        try { localStorage.setItem(SCHEDULE_CACHE_KEY, JSON.stringify(d)); } catch (e) {}
+        updateSchedule();
+        updateLiveMarkers();               // тип идущего эфира мог измениться вместе с расписанием
+      })
+      .catch(function () {})
+      .then(function () { clearTimeout(timer); scheduleBusy = false; });
+  }
 
   function buildScheduleButton() {
     if (!cfg.schedule || !window.LBSchedule) return null;
@@ -323,7 +376,7 @@
     box.setAttribute("aria-live", "polite");
     box.appendChild(icon("calendar"));
 
-    var t = buildBtnText("", cfg.schedule.fallbackLabel || FALLBACK_LABEL,
+    var t = buildBtnText("", FALLBACK_LABEL,
                          cfg.schedule.captionPosition || "above");
     box.appendChild(t.box);
 
@@ -336,7 +389,7 @@
     var c = {};
     for (var k in cfg.schedule) c[k] = cfg.schedule[k];
     c.weekdayStyle = weekdayStyle;
-    return window.LBSchedule.describe(now, c);
+    return window.LBSchedule.describe(now, scheduleData, c, { on: liveState.on, since: liveState.since });
   }
 
   function updateSchedule() {
@@ -351,7 +404,10 @@
       d = describeSchedule(now, "short");
       scheduleEls.main.textContent = d.main;
     }
-    scheduleEls.caption.textContent = d ? d.label : (cfg.schedule.fallbackLabel || FALLBACK_LABEL);
+    // Подпись над строкой нужна только у «Следующий …»; у «Сейчас идёт», отпуска и «не запланированы» кнопка из одной строки
+    var label = d ? d.label : FALLBACK_LABEL;
+    scheduleEls.caption.textContent = label;
+    scheduleEls.caption.style.display = label ? "" : "none";
     fitEl(scheduleEls.main);
     fitEl(scheduleEls.caption);
     equalizeCaptionGaps();
@@ -436,14 +492,13 @@
     if (block.id) group.id = block.id;
     if (block.liveHighlight) group.setAttribute("data-live-group", "");
 
-    // Шапка группы: строка заголовка (название + бейдж «в эфире») и, если есть, подпись note
+    // Шапка группы: строка заголовка и, если есть, подпись note
     var head = el("header", "group__head");
     var title = textOf(opts.title === undefined ? block.title : opts.title);
     var note = opts.note === undefined ? block.note : opts.note;
-    if (title || block.liveHighlight) {
+    if (title) {
       var bar = el("div", "group__titlebar");
-      if (title) bar.appendChild(el(opts.titleTag || "h2", "group__title", title));
-      bar.appendChild(el("span", "badge-live", (cfg.live && cfg.live.label) || LIVE_LABEL));
+      bar.appendChild(el(opts.titleTag || "h2", "group__title", title));
       head.appendChild(bar);
     }
 
@@ -468,6 +523,11 @@
       a.rel = "noopener noreferrer";
       a.appendChild(icon(l.icon || "link"));
       a.appendChild(buildBtnText(l.title || l.url, l.caption, l.captionPosition).box);
+      if (block.liveHighlight) {
+        // Маркер «в эфире» на кнопке площадки: виден, только когда на этой площадке идёт эфир (updateLiveMarkers)
+        a.setAttribute("data-platform", l.platform || l.icon || "");
+        a.appendChild(el("span", "live-chip", (cfg.live && cfg.live.label) || LIVE_LABEL));
+      }
       li.appendChild(a);
       list.appendChild(li);
     });
@@ -504,16 +564,17 @@
 
   // Тип ближайшего стрима из расписания (music, movies...) или null. Для проверки: ?type=movies в адресе.
   function currentStreamType() {
-    var q = new URLSearchParams(location.search).get("type");
+    var q = query.get("type");
     if (q) return q;
     try {
-      var n = window.LBSchedule.nextStream(new Date(), cfg.schedule);
+      var n = window.LBSchedule.nextStream(new Date(), scheduleData, cfg.schedule);
       return n ? n.type : null;
     } catch (e) { return null; }
   }
 
   // Текст из config.js: строка, массив строк или { default, byType }. Возвращает строку или "".
-  // byType - заготовка под подпись по типу стрима: пока всегда берётся default.
+  // Для отдельных страниц тип стрима уже учтён в pick(), сюда приходит готовое значение.
+  // Объект с byType, записанный у блока на главной, не разбирается по типу: берётся default.
   function textOf(v) {
     if (v && !Array.isArray(v) && typeof v === "object") v = v["default"];
     if (Array.isArray(v)) return v.join("\n");
@@ -536,12 +597,20 @@
     return text.replace(".", "");
   }
 
+  // Путь от корня сайта: страница лежит в папке (links/, support/), а data/, assets/ - в корне.
+  // Корень задаёт <body data-root="../">; полные адреса и пути с «/» в начале остаются как есть.
+  function fromRoot(path) {
+    path = String(path || "");
+    if (/^([a-z][a-z0-9+.-]*:|\/)/i.test(path)) return path;
+    return (document.body.getAttribute("data-root") || "") + path;
+  }
+
   // Проверяем запись из data/streams.json; возвращаем нормальную или null.
   function cleanStream(raw) {
     if (!raw || !/^[\w-]{6,20}$/.test(String(raw.id || ""))) return null;
     var thumb;
     try {
-      var u = new URL(String(raw.thumb || ""), location.href);
+      var u = new URL(fromRoot(raw.thumb), location.href);
       if (u.origin !== location.origin) return null;      // картинки только с нашего хостинга
       thumb = u.href;
     } catch (e) { return null; }
@@ -688,7 +757,7 @@
       equalizeGroupGaps();
     }
 
-    fetch(block.dataUrl || STREAMS_DATA_URL, { cache: "no-cache" })
+    fetch(fromRoot(block.dataUrl || STREAMS_DATA_URL), { cache: "no-cache" })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (data) {
         var list = ((data && data.streams) || []).map(cleanStream).filter(Boolean)
@@ -702,18 +771,42 @@
   }
 
   /* ---------- «в эфире» ---------- */
-  function setLive(isLive) {
+  // liveState: идёт ли эфир и когда он начался (мс)
+  var liveState = { on: false, since: null };
+
+  function setLive(isLive, since) {
+    liveState.on = !!isLive;
+    liveState.since = typeof since === "number" ? since : null;
     var groups = document.querySelectorAll("[data-live-group]");
-    for (var i = 0; i < groups.length; i++) groups[i].classList.toggle("is-live", !!isLive);
+    for (var i = 0; i < groups.length; i++) groups[i].classList.toggle("is-live", liveState.on);
+    updateLiveMarkers();
+    updateSchedule();                  // кнопка расписания: «Сейчас идёт …» или ближайший стрим
+  }
+
+  // Маркер «в эфире» - на кнопках тех площадок, где идёт эфир этого типа. Тип берём из расписания: запись, ближайшая
+  // к началу эфира. Нет подходящей записи - используется правило "default" из live.platforms (config.js).
+  function updateLiveMarkers() {
+    var shown = {};
+    if (liveState.on) {
+      var type = null;
+      if (window.LBSchedule && scheduleData) type = window.LBSchedule.typeAt(new Date(), scheduleData, liveState.since);
+      var rules = (cfg.live && cfg.live.platforms) || {};
+      var list = (type && rules[type]) || rules["default"] || [];
+      for (var i = 0; i < list.length; i++) shown[list[i]] = true;
+    }
+    var links = document.querySelectorAll("[data-live-group] .btn[data-platform]");
+    for (var j = 0; j < links.length; j++) {
+      links[j].classList.toggle("is-streaming", !!shown[links[j].getAttribute("data-platform")]);
+    }
   }
 
   function initLive() {
-    if (query.get("live") === "1") { setLive(true); return; }   // ?live=1 — посмотреть подсветку
     if (!(cfg.live && cfg.live.enabled)) return;
     setLive(false);
-    if (!cfg.live.endpoint || !document.querySelector("[data-live-group]")) return;
+    var liveHref = apiUrl("/live");
+    if (!liveHref || !document.querySelector("[data-live-group]")) return;
 
-    // Страница знает только адрес endpoint: GET endpoint -> { live: true|false }.
+    // GET <api>/live -> { live: true|false }.
     // Спрашиваем при загрузке, при возврате на вкладку и раз в LIVE_POLL_MS, пока вкладка видна.
     // Ошибка или нет ответа - состояние не меняется.
     var busy = false;
@@ -721,12 +814,12 @@
       if (busy || document.hidden) return;
       busy = true;
       var url;
-      try { url = new URL(cfg.live.endpoint, location.href); } catch (e) { busy = false; return; }
+      try { url = new URL(liveHref, location.href); } catch (e) { busy = false; return; }
       var ctrl = typeof AbortController === "function" ? new AbortController() : null;
-      var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, LIVE_FETCH_TIMEOUT_MS);
+      var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, API_TIMEOUT_MS);
       fetch(url.href, ctrl ? { signal: ctrl.signal } : {})
         .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (d) { if (d && typeof d.live === "boolean") setLive(d.live); })
+        .then(function (d) { if (d && typeof d.live === "boolean") setLive(d.live, d.since); })
         .catch(function () {})
         .then(function () { clearTimeout(timer); busy = false; });
     }
@@ -740,7 +833,7 @@
   function buildSinglePage(key) {
     var page = (cfg.pages || {})[key] || {};
     var type = currentStreamType();
-    var root = document.body.getAttribute("data-root") || "";   // путь к корню сайта ("../")
+    var siteRoot = document.body.getAttribute("data-root") || "";   // путь к корню сайта ("../")
     var pageEl = document.getElementById("page");
     var content = document.getElementById("content");
     content.classList.add("content--page");
@@ -750,19 +843,15 @@
     if (page.back !== false) {
       var b = page.back || {};
       back = el("a", "back-link", "← " + (b.text || BACK_TEXT));
-      back.href = b.url || root || "./";
+      back.href = b.url || siteRoot || "./";
     }
 
-    // Короткая шапка с фото; hero: false - без неё
+    // Короткая шапка с фото лежит в HTML страницы; hero: false - убрать её. Подпись по умолчанию - profile.tagline.
     var withHero = page.hero !== false;
     if (withHero) {
-      var h = page.hero || {};
-      var hero = el("header", "hero hero--short");
-      hero.id = "hero";
-      pageEl.insertBefore(hero, content);
-      buildHero({ root: root, back: back, position: h.position,
-                  tagline: h.tagline === undefined ? SUBPAGE_TAGLINE : h.tagline });
+      buildHero({ back: back, tagline: (page.hero || {}).tagline });
     } else {
+      document.getElementById("hero").remove();
       pageEl.appendChild(buildThemeToggle()).classList.add("theme-toggle--page");
       if (back) { back.classList.add("back-link--page"); pageEl.appendChild(back); }
     }
@@ -777,6 +866,23 @@
       title: pick(page.title, type), note: pick(page.note, type), text: pick(page.text, type),
       titleTag: withHero ? "h2" : "h1"
     })));
+  }
+
+  // Проверка config.js (js/config-check.js): только на локальном сервере и по адресу с ?check=1,
+  // обычным посетителям файл не грузится. Замечания - в консоли браузера (F12).
+  function runConfigCheck() {
+    if (!(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || query.has("check"))) return;
+    var s = document.createElement("script");
+    s.src = (document.body.getAttribute("data-root") || "") + "js/config-check.js";
+    s.onload = function () {
+      var found = window.LBConfigCheck.check(cfg, {
+        icons: Object.keys(ICONS),
+        validateSchedule: window.LBSchedule && window.LBSchedule.validate
+      });
+      found.forEach(function (msg) { console.warn("[linkbio] config.js, " + msg); });
+      if (!found.length) console.info("[linkbio] config.js: замечаний нет");
+    };
+    document.head.appendChild(s);
   }
 
   function build() {
@@ -799,20 +905,27 @@
       });
     }
 
+    // Подвал: pages.<имя>.footer на отдельной странице (false - скрыть, строка - свой текст), иначе общий cfg.footer
     var footer = document.getElementById("footer");
-    if (cfg.footer) footer.textContent = cfg.footer;
+    var ft = cfg.footer;
+    if (pageKey && ((cfg.pages || {})[pageKey] || {}).footer !== undefined) ft = cfg.pages[pageKey].footer;
+    if (ft && footer) footer.textContent = ft; else if (footer) footer.remove();
 
     initLive();
+    fetchSchedule();
+    runConfigCheck();
 
     // Размеры строк в кнопках подгоняем после вставки в страницу и при изменении окна
     fitAll();
     window.addEventListener("resize", fitSoon);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitAll);
+    // шрифты могут догрузиться позже первой отрисовки: пересчитываем размеры строк, когда они готовы
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", fitSoon);
 
     // Обновляем расписание раз в минуту и когда вкладка снова становится активной
     setInterval(updateSchedule, SCHEDULE_REFRESH_MS);
     document.addEventListener("visibilitychange", function () {
-      if (!document.hidden) updateSchedule();
+      if (!document.hidden) { updateSchedule(); fetchSchedule(); }
     });
   }
 
